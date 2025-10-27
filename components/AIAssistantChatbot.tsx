@@ -46,4 +46,70 @@ const AIAssistantChatbot: React.FC<ChatbotProps> = ({ userId }) => {
         if (input.trim() === '' || isLoading) return;
 
         const userMessage: ChatMessage = { sender: 'user', text: input };
-        setMessages(prev => [...prev, userMessage, { sender: 'ai',
+        setMessages(prev => [...prev, userMessage, { sender: 'ai',}]);
+        setInput('');
+        setIsLoading(true);
+
+        try{
+            const responce = await api.sendMessageToAI(userId, input);
+            setMessages(prev => {
+                const newMessages = [...prev];
+                newMessages[newMessages.length - 1] = { sender: 'ai', text: responce.text };
+                return newMessages;
+            });
+            if (responce.audioBase64) {
+                playAudio(responce.audioBase64);
+            }
+
+        }   catch (error) {
+            console.error("Error sending message to AI:", error);
+            setMessages(prev => {
+                const newMessages = [...prev];
+                newMessages[newMessages.length - 1] = { sender: 'ai', text: "Sorry, something went wrong. Please try again later." };
+                return newMessages;
+            });
+        } finally {
+            setIsLoading(false);
+        }
+    }, [input, isLoading, userId, playAudio]);
+
+    return (
+        <div className="fixed bottom-4 right-4">
+            <button
+                className="bg-blue-600 text-white p-3 rounded-full shadow-lg hover:bg-blue-700 focus:outline-none"
+                onClick={() => setIsOpen(!isOpen)}
+            >
+                {isOpen ? 'Close Chat' : 'Chat with AI'}
+            </button>
+
+            {isOpen && (
+                <div className="w-80 h-96 bg-white dark:bg-gray-800 shadow-lg rounded-lg flex flex-col mt-2">
+                    <div className="flex-1 p-4 overflow-y-auto">
+                        {messages.map((msg, index) => (
+                            <div
+                                key={index}
+                                className={`mb-2 p-2 rounded ${msg.sender === 'user' ? 'bg-blue-100 text-right' : 'bg-gray-200 text-left'}`}
+                            >
+                                {msg.text}
+                            </div>
+                        ))}
+                        <div ref={messagesEndRef} />
+                    </div>
+                    <div className="p-4 border-t border-gray-300">
+                        <input
+                            type="text"
+                            className="w-full p-2 border border-gray-300 rounded"
+                            value={input}
+                            onChange={(e) => setInput(e.target.value)}
+                            onKeyDown={(e) => { if (e.key === 'Enter') handleSend(); }}
+                            disabled={isLoading}
+                            placeholder="Type your message..."
+                        />
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+};
+
+export default AIAssistantChatbot;
